@@ -127,7 +127,7 @@ function vsText(el, f) {
   if (f.run !== 'scroll') Promise.all(runs.map(function (a) { return a.finished; })).then(me.stop, function () {});
   return me;
 }
-// Freehold: поведение опубликованного сайта (меню, вкладки, слайдер, лайтбокс, анимации)
+// Miatla Studio: поведение опубликованного сайта (меню, вкладки, слайдер, лайтбокс, анимации)
 (function () {
   'use strict';
   var d = document, all = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
@@ -400,7 +400,7 @@ function vsText(el, f) {
   d.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-void]'); if (a && a.getAttribute('href') === '#') e.preventDefault(); });
 
   // Формы: «Спасибо» только после ответа обработчика { ok: true }. Иначе форма остаётся заполненной, а под ней видна причина
-  var sendForm = function (f, to, signal) { // одна отправка: обработчик Freehold, HubSpot или вебхук. Обещание с true, если приняли
+  var sendForm = function (f, to, signal) { // одна отправка: обработчик Miatla Studio, HubSpot или вебхук. Обещание с true, если приняли
     var data = new FormData(f), plain = [], hub = new Map(); data.append('_page', location.href);
     data.forEach(function (v, k) { if (k[0] !== '_' && typeof v === 'string') plain.push([k, v]); });
     if (to.t === 'php' || to.t === 'relay') { var c = /(?:^|; )hubspotutk=([0-9a-f]{32})/.exec(d.cookie || ''); if (c) data.append('_hutk', c[1]); return fetch(to.u, { method: 'POST', body: data, headers: { Accept: 'application/json' }, signal: signal }).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) { return !!r && r.ok === true; }); }
@@ -509,9 +509,12 @@ function vsText(el, f) {
     zone.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var r = el.getBoundingClientRect(); go(lim((e.clientX - r.left - r.width / 2) / (r.width / 2)), lim((e.clientY - r.top - r.height / 2) / (r.height / 2))); }, { passive: true });
     zone.addEventListener('pointerleave', function () { go(0, 0); });
   }
+  // Ближайший блок, у которого есть место на странице: обёртка с display: contents своих размеров не имеет
+  function boxOf(el) { var p = el.parentElement; while (p !== document.body && getComputedStyle(p).display === 'contents') p = p.parentElement; return p; }
   // Бегущая строка: дети повторяются, пока не заполнят экран, и едут по кругу
   function onMarquee(el, f) {
-    var kids = Array.prototype.slice.call(el.children), box = el.parentElement, run = null, wide = 0, view = false, hold = false, k = +f.k || 60, back = !!f.back !== k < 0; if (!kids.length) return; // скорость с минусом — тоже обратный ход
+    var kids = Array.prototype.slice.call(el.children), box = boxOf(el), run = null, wide = 0, view = false, hold = false, k = +f.k || 60, back = !!f.back !== k < 0; if (!kids.length) return; // скорость с минусом — тоже обратный ход
+    if (box === document.body) { box = document.createElement('div'); box.style.width = '100%'; el.parentElement.insertBefore(box, el); box.appendChild(el); } // строка лежит прямо на странице: без своей рамки её хвост на телефоне сдвигает страницу вбок
     box.style.overflowX = 'hidden'; if (window.CSS && CSS.supports('overflow-x', 'clip')) box.style.overflowX = 'clip';
     var move = function () { if (run) { if (view && !hold) run.play(); else run.pause(); } };
     var build = function () {
@@ -671,11 +674,11 @@ function vsText(el, f) {
       }
       if (f.on === 'scroll') {
         var a = el.animate([frame(f.p, f.q), frame(f.q, f.p)], { duration: 1000, fill: 'both' }); a.pause();
-        var move = function () {
-          var r = el.parentElement.getBoundingClientRect(), pin = pinned(el), v = pin ? pin() : passed(r, f.top);
+        var box = boxOf(el), move = function () { // блок лежит прямо на странице — считаем по его собственному месту, без сдвига самой анимации
+          var r = box === document.body ? { top: el.offsetTop - scrollY, height: el.offsetHeight } : box.getBoundingClientRect(), pin = pinned(el), v = pin ? pin() : passed(r, f.top);
           a.currentTime = Math.max(0, Math.min(1, v)) * 999;
         };
-        addEventListener('scroll', move, { passive: true }); addEventListener('resize', move); move(); layers(el.parentElement, [[el, f.p, f.q]]);
+        addEventListener('scroll', move, { passive: true }); addEventListener('resize', move); move(); layers(box === document.body ? el : box, [[el, f.p, f.q]]);
       }
     });
   });
