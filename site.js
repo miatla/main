@@ -1,13 +1,20 @@
+/* В каком порядке вступают элементы: по очереди, с конца, от середины или вразброс */
+function vsTurn(n, from) {
+  var l = [], i, j, t; for (i = 0; i < n; i++) l.push(from === 'end' ? n - 1 - i : from === 'center' ? Math.abs(i - (n - 1) / 2) - (n % 2 ? 0 : 0.5) : i);
+  if (from === 'random') for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = l[i]; l[i] = l[j]; l[j] = t; }
+  return l;
+}
 /* Шкала времени: шаги для разных элементов идут по одним часам. pick(to) отдаёт элементы шага */
 function vsLine(steps, pick) {
-  var has = function (p, k) { return p && p[k] != null && p[k] !== ''; }, num = function (p, k, z) { return has(p, k) ? +p[k] : z; }, jobs = [], total = 0, had = new Map(), cut = new Map(); // cut — тексты, разбитые на слова или буквы
+  var has = function (p, k) { return p && p[k] != null && p[k] !== ''; }, num = function (p, k, z) { return has(p, k) ? +p[k] : z; }, size = function (v) { return v && /[a-z%]/.test(v) ? v : (+v || 0) + 'px'; }, jobs = [], total = 0, had = new Map(), cut = new Map(); // cut — тексты, разбитые на слова или буквы
   var KIND = [
     ['opacity', ['o'], function (p) { return String(num(p, 'o', 1)); }], ['filter', ['b'], function (p) { return 'blur(' + num(p, 'b', 0) + 'px)'; }],
-    ['translate', ['x', 'y'], function (p) { return num(p, 'x', 0) + 'px ' + num(p, 'y', 0) + 'px'; }], ['scale', ['s'], function (p) { return String(num(p, 's', 1)); }], ['rotate', ['r'], function (p) { return num(p, 'r', 0) + 'deg'; }]];
+    ['translate', ['x', 'y'], function (p) { return size((p || {}).x) + ' ' + size((p || {}).y); }], ['scale', ['s'], function (p) { return String(num(p, 's', 1)); }], ['rotate', ['r'], function (p) { return num(p, 'r', 0) + 'deg'; }]];
   steps.forEach(function (s) {
     var list = pick(s.to || ''); if (s.by && typeof vsSplit === 'function') { var parts = []; list.forEach(function (el) { if (!cut.has(el)) cut.set(el, vsSplit(el, s.by)); cut.get(el).groups.forEach(function (g) { parts = parts.concat(g); }); }); list = parts; }
+    var turn = vsTurn(list.length, s.from);
     list.forEach(function (el, i) {
-      var at = (+s.t || 0) + i * (+s.st || 0), d = Math.max(1, +s.d || 600), any = false;
+      var at = (+s.t || 0) + turn[i] * (+s.st || 0), d = Math.max(1, +s.d || 600), any = false;
       KIND.forEach(function (k) { if (!k[1].some(function (x) { return has(s.p, x) || has(s.q, x); })) return; any = true; jobs.push({ el: el, k: k[0], a: k[2](s.p), b: k[2](s.q), at: at, d: d, e: s.ease || 'ease-out' }); });
       if (any) total = Math.max(total, at + d);
     });
@@ -118,7 +125,7 @@ function vsText(el, f) {
   var p = f.p || {}, has = function (k) { return p[k] != null && p[k] !== ''; }, s = vsSplit(el, f.by || 'word', f.mask, f.run === 'scroll'), n = s.groups.length, d = Math.max(1, +f.d || 600), k = { offset: 0 }, wait = f.run === 'scroll' ? 0 : +f.delay || 0;
   var step = Math.min(f.stagger == null || f.stagger === '' ? 40 : +f.stagger, f.run === 'scroll' ? 1e9 : 3000 / n), runs = [], ended = false; // длинный текст появляется не дольше трёх секунд
   if (has('o')) k.opacity = +p.o; if (has('b')) k.filter = 'blur(' + +p.b + 'px)'; if (has('s')) k.scale = String(+p.s); if (has('r')) k.rotate = +p.r + 'deg';
-  if (f.mask) k.translate = (+p.x || 0) + 'px ' + (+p.y < 0 ? '-130%' : '130%'); else if (has('x') || has('y')) k.translate = (+p.x || 0) + 'px ' + (+p.y || 0) + 'px';
+  var size = function (v) { return v && /[a-z%]/.test(v) ? v : (+v || 0) + 'px'; }; if (f.mask) k.translate = size(p.x) + ' ' + (parseFloat(p.y) < 0 ? '-130%' : '130%'); else if (has('x') || has('y')) k.translate = size(p.x) + ' ' + size(p.y);
   var place = s.groups.map(function (g, i) { return f.from === 'end' ? n - 1 - i : f.from === 'center' ? Math.abs(i - (n - 1) / 2) - (n % 2 ? 0 : 0.5) : i; });
   if (f.from === 'random') for (var i = n - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = place[i]; place[i] = place[j]; place[j] = t; }
   var total = wait + Math.max.apply(null, place) * step + d;
@@ -429,11 +436,12 @@ function vsText(el, f) {
   // Взаимодействия
   var KEYS = ['o', 'b', 's', 'r', 'x', 'y'], has = function (p, k) { return p && p[k] != null && p[k] !== ''; };
   // Свои свойства translate, scale и rotate складываются с transform из стилей, а не затирают его. Что не меняется, в кадр не попадает
+  function size(v) { return v && /[a-z%]/.test(v) ? v : (+v || 0) + 'px'; } // «12» — пиксели, «50vh» и «-10%» остаются как есть
   function frame(p, q) {
     var k = {}, on = function (x) { return has(p, x) || has(q, x); }, v = function (x, z) { return has(p, x) ? +p[x] : z; };
     if (on('o')) k.opacity = v('o', 1);
     if (on('b')) k.filter = 'blur(' + v('b', 0) + 'px)';
-    if (on('x') || on('y')) k.translate = v('x', 0) + 'px ' + v('y', 0) + 'px';
+    if (on('x') || on('y')) k.translate = size((p || {}).x) + ' ' + size((p || {}).y);
     if (on('s')) k.scale = String(v('s', 1));
     if (on('r')) k.rotate = v('r', 0) + 'deg';
     return k;
@@ -447,7 +455,7 @@ function vsText(el, f) {
   function mid(e) { var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
   function start(el, t, f, mine) { // кадр, из которого элемент появляется. «Из центра» — из середины блока
     var k = frame(f.p); if (!f.gather || t === el) return k;
-    var a = mid(el), b = mine || mid(t); k.translate = (a[0] - b[0] + (+(f.p || {}).x || 0)) + 'px ' + (a[1] - b[1] + (+(f.p || {}).y || 0)) + 'px'; return k;
+    var a = mid(el), b = mine || mid(t); k.translate = 'calc(' + (a[0] - b[0]) + 'px + ' + size((f.p || {}).x) + ') calc(' + (a[1] - b[1]) + 'px + ' + size((f.p || {}).y) + ')'; return k;
   }
   function play(el, f, out, list) {
     return (list || targets(el, f)).map(function (t, i) {
@@ -577,7 +585,32 @@ function vsText(el, f) {
       set.forEach(function (k, t) { var w = t.offsetWidth * t.offsetHeight, l = Object.keys(k); if (!l.length || !w || w > room || mine.length > 11 || getComputedStyle(t).willChange !== 'auto') return; room -= w; t.style.willChange = l.join(','); mine.push(t); });
     }, { rootMargin: '50% 0px' }).observe(zone);
   }
-  function onScroll(move) { addEventListener('scroll', move, { passive: true }); addEventListener('resize', move); addEventListener('load', move); move(); }
+  // Место блока на экране без сдвигов от анимаций: иначе блок, который едет сам, менял бы собственный отсчёт
+  function spot(el) {
+    if (el.offsetTop == null) return el.getBoundingClientRect(); var y = 0, h = el.offsetHeight;
+    for (var x = el; x; x = x.offsetParent) y += x.offsetTop + (x === el ? 0 : x.clientTop); return { top: y - scrollY, height: h };
+  }
+  // f.start и f.end: «top 80%» — верх блока дошёл до 80% высоты экрана
+  function edge(v, r) { var m = /^(top|center|bottom)\s+(-?[\d.]+)%?$/.exec(v) || [0, 'top', 100]; return (r.height * { top: 0, center: 0.5, bottom: 1 }[m[1]]) + r.top - innerHeight * m[2] / 100; } // сколько до этого места ещё прокручивать
+  function way(el, f) {
+    var r = spot(el), a = edge(f.start || 'top 100%', r), b = edge(f.end || 'bottom 0%', r); if (f.top) a = Math.max(a, -scrollY); b = Math.min(b, d.documentElement.scrollHeight - innerHeight - scrollY); return a < 0 ? Math.min(1, -a / Math.max(1, b - a)) : 0;
+  }
+  // Всё, что зависит от прокрутки: сначала меряем все блоки, потом двигаем, и только то, что изменилось. lag — за сколько секунд движение догоняет страницу
+  var acts = [], chase = 0, tick0 = 0;
+  function put(a) { if (a.now !== a.was) { a.was = a.now; a.write(a.now); } }
+  function follow(t) {
+    var k = Math.min(0.1, Math.max(0, t - tick0) / 1000), more = false; tick0 = t;
+    acts.forEach(function (a) { if (a.now === a.to) return; a.now += (a.to - a.now) * (1 - Math.exp(-4 * k / a.lag)); if (Math.abs(a.to - a.now) < 0.0004) a.now = a.to; else more = true; put(a); });
+    chase = more ? requestAnimationFrame(follow) : 0;
+  }
+  function sync() {
+    acts.map(function (a) { return a.read(); }).forEach(function (v, i) { var a = acts[i]; a.to = Math.max(0, Math.min(1, v)); if (!a.lag) a.now = a.to; put(a); if (a.now !== a.to && !chase) { tick0 = performance.now(); chase = requestAnimationFrame(follow); } });
+  }
+  function onScroll(read, write, lag) { // возвращает «показать заново»: после новой разбивки текста
+    var a = { read: read, write: write, lag: +lag || 0, was: null }; a.now = a.to = Math.max(0, Math.min(1, read())); put(a);
+    if (acts.push(a) === 1) { addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync); addEventListener('load', sync); }
+    return function () { a.was = null; put(a); sync(); };
+  }
   function reading(el, first) { // текст и фигура: от нижней части экрана до середины
     var r = el.getBoundingClientRect(), H = innerHeight, pin = pinned(el); if (pin) return pin();
     if (scrollY > 0 && scrollY + H >= d.documentElement.scrollHeight - 2) return 1; return (Math.min(H * 0.88, first) - r.top) / (H * 0.45 + r.height);
@@ -603,8 +636,8 @@ function vsText(el, f) {
   function onText(el, f) {
     if (typeof vsText !== 'function') return; var t = null, w = innerWidth, on = false, late;
     if (f.run === 'scroll') {
-      var first = 0, move = function () { if (t) t.seek(reading(el, first)); }, build = function () { if (t) t.stop(); w = innerWidth; first = el.getBoundingClientRect().top + scrollY; t = vsText(el, f); move(); };
-      fonts([el], function () { build(); onScroll(move); addEventListener('resize', function () { if (innerWidth !== w) { clearTimeout(late); late = setTimeout(build, 150); } }); }, build); return;
+      var first = 0, show = null, build = function () { if (t) t.stop(); w = innerWidth; first = el.getBoundingClientRect().top + scrollY; t = vsText(el, f); if (show) show(); };
+      fonts([el], function () { build(); show = onScroll(function () { return reading(el, first); }, function (v) { t.seek(v); }, f.smooth); addEventListener('resize', function () { if (innerWidth !== w) { clearTimeout(late); late = setTimeout(build, 150); } }); }, build); return;
     }
     var go = function () { fonts([el], function () { el.classList.add('fx-on'); w = innerWidth; if (t) t.stop(); t = vsText(el, f); t.end = function () { t = null; }; }, function () { if (t) t.stop(); }); };
     addEventListener('resize', function () { if (t && innerWidth !== w) t.stop(); }); if (f.run === 'load') return go();
@@ -616,7 +649,7 @@ function vsText(el, f) {
   // Одна фигура превращается в другую
   function onMorph(el, f) {
     var m = typeof vsMorph === 'function' && vsMorph(el, f); if (!m) return; var on = false, zone = el.closest('a,button,[role=button],summary') || el, flip = function (v) { if (v !== on) { on = v; m.go(v); } };
-    if (f.run === 'scroll') { var first = el.getBoundingClientRect().top + scrollY; return onScroll(function () { m.seek(reading(el, first)); }); }
+    if (f.run === 'scroll') { var first = el.getBoundingClientRect().top + scrollY; onScroll(function () { return reading(el, first); }, m.seek, f.smooth); return; }
     if (f.run === 'load') return flip(true); if (f.run === 'click') return zone.addEventListener('click', function () { flip(!on); });
     if (f.run === 'loop') { var view = false; seen(el, function (v) { view = v; }); setInterval(function () { if (view && !d.hidden) flip(!on); }, m.total + (+f.every || 900)); return; }
     if (f.run === 'view') { new IntersectionObserver(function (es, io) { var e = es[es.length - 1]; if (e.isIntersecting && e.intersectionRatio >= 0.5) { flip(true); if (!f.repeat) io.disconnect(); } else if (!e.isIntersecting && on) { on = false; m.seek(0); } }, { threshold: [0, 0.5] }).observe(el); return; }
@@ -646,7 +679,7 @@ function vsText(el, f) {
     if (f.on === 'click') el.addEventListener('click', function () { on = !on; go(on); });
     if (f.on === 'hover') { el.addEventListener('mouseenter', function () { go(true); }); el.addEventListener('mouseleave', function () { go(false); }); }
     if (f.on === 'scroll') {
-      var pin = pinned(el); move = function () { var r = el.getBoundingClientRect(); run.seek((pinned(el) && pin ? pin() : passed(r, f.top)) * run.total); }; onScroll(move);
+      move = onScroll(function () { var pin = pinned(el); return pin ? pin() : f.start || f.end ? way(el, f) : passed(el.getBoundingClientRect(), f.top); }, function (v) { run.seek(v * run.total); }, f.smooth);
       layers(el, f.tl.filter(function (s) { return !s.by; }).reduce(function (l, s) { return l.concat(pick(s.to || '').map(function (t) { return [t, s.p, s.q]; })); }, []));
     }
   }
@@ -674,12 +707,46 @@ function vsText(el, f) {
       }
       if (f.on === 'scroll') {
         var a = el.animate([frame(f.p, f.q), frame(f.q, f.p)], { duration: 1000, fill: 'both' }); a.pause();
-        var box = boxOf(el), move = function () { // блок лежит прямо на странице — считаем по его собственному месту, без сдвига самой анимации
-          var r = box === document.body ? { top: el.offsetTop - scrollY, height: el.offsetHeight } : box.getBoundingClientRect(), pin = pinned(el), v = pin ? pin() : passed(r, f.top);
-          a.currentTime = Math.max(0, Math.min(1, v)) * 999;
-        };
-        addEventListener('scroll', move, { passive: true }); addEventListener('resize', move); move(); layers(box === document.body ? el : box, [[el, f.p, f.q]]);
+        var box = boxOf(el);
+        onScroll(function () { // блок лежит прямо на странице — считаем по его собственному месту, без сдвига самой анимации
+          var pin = pinned(el); return pin ? pin() : f.start || f.end ? way(el, f) : passed(box === document.body ? spot(el) : box.getBoundingClientRect(), f.top);
+        }, function (v) { a.currentTime = v * 999; }, f.smooth);
+        layers(box === document.body ? el : box, [[el, f.p, f.q]]);
       }
     });
   });
 })();
+
+/* Плавная прокрутка: колёсико и ссылки на якоря ведут страницу с разгоном и торможением. sec — за сколько секунд она доезжает. Клавиши, полоса прокрутки и касания остаются родными */
+function vsSmooth(sec) {
+  var d = document, root = d.documentElement, at = 0, to = 0, seen = 0, last = 0, run = 0;
+  if (!(sec > 0) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !/^none/.test(getComputedStyle(root).scrollSnapType || 'none')) return;
+  root.style.scrollBehavior = 'auto'; // иначе браузер сглаживал бы каждый наш шаг ещё раз
+  var end = function () { return Math.max(0, d.scrollingElement.scrollHeight - innerHeight); }, stop = function () { cancelAnimationFrame(run); run = 0; };
+  var tick = function (t) {
+    var dt = Math.min(0.1, Math.max(0, t - last) / 1000), off = scrollY - seen; last = t; if (Math.abs(off) > 1) { at += off; to += off; } // страница сдвинулась сама: сверху догрузилась картинка
+    to = Math.max(0, Math.min(end(), to)); at += (to - at) * (1 - Math.pow(2, -10 * dt / sec)); if (Math.abs(to - at) < 0.4) at = to;
+    scrollTo(0, at); seen = scrollY; dispatchEvent(new Event('scroll')); // анимации от прокрутки двигаются в этом же кадре, а не в следующем
+    run = at === to ? 0 : requestAnimationFrame(tick);
+  };
+  var go = function (y) { if (!run) { at = seen = scrollY; last = performance.now(); run = requestAnimationFrame(tick); } to = Math.max(0, Math.min(end(), y)); };
+  var own = function (x, dy) { // под курсором своя прокрутка, и ей ещё есть куда ехать
+    for (; x && x !== d.body && x !== root; x = x.parentElement) { if (x.scrollHeight <= x.clientHeight + 1) continue; var c = getComputedStyle(x); if (/auto|scroll/.test(c.overflowY) && (/contain|none/.test(c.overscrollBehaviorY) || (dy < 0 ? x.scrollTop > 0 : x.scrollTop + x.clientHeight < x.scrollHeight - 1))) return true; }
+    return false;
+  };
+  addEventListener('wheel', function (e) {
+    if (e.defaultPrevented || !e.cancelable || e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (d.querySelector('dialog:modal') || [root, d.body].some(function (x) { return /hidden|clip/.test(getComputedStyle(x).overflowY); }) || own(e.target, e.deltaY)) return stop();
+    e.preventDefault(); go((run ? to : scrollY) + e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1));
+  }, { passive: false });
+  addEventListener('keydown', function (e) { if (/^(Arrow|Page|Home|End| )/.test(e.key)) stop(); });
+  addEventListener('touchstart', stop, { passive: true }); addEventListener('pointerdown', function (e) { if (e.target === root) stop(); });
+  addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="#"]'), id, x; if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank' || a.href.split('#')[0] !== location.href.split('#')[0]) return;
+    try { id = decodeURIComponent(a.hash.slice(1)); } catch (z) { return; } x = id && d.getElementById(id); if (!x && id && id !== 'top') return;
+    e.preventDefault(); if (a.hash && a.hash !== location.hash) history.pushState(null, '', a.hash);
+    go(x ? x.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(x).scrollMarginTop) || 0) - (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) : 0);
+    if (x) { if (!x.matches('a[href],button,input,select,textarea,summary,[tabindex]')) { x.tabIndex = -1; x.addEventListener('blur', function () { x.removeAttribute('tabindex'); }, { once: true }); } x.focus({ preventScroll: true }); } // клавиша Tab продолжит с этого места
+  });
+}
+vsSmooth(1.5);
