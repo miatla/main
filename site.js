@@ -6,23 +6,37 @@ function vsTurn(n, from) {
 }
 /* Шкала времени: шаги для разных элементов идут по одним часам. pick(to) отдаёт элементы шага */
 function vsLine(steps, pick) {
-  var has = function (p, k) { return p && p[k] != null && p[k] !== ''; }, num = function (p, k, z) { return has(p, k) ? +p[k] : z; }, size = function (v) { return v && /[a-z%]/.test(v) ? v : (+v || 0) + 'px'; }, jobs = [], total = 0, had = new Map(), cut = new Map(); // cut — тексты, разбитые на слова или буквы
+  var has = function (p, k) { return p && p[k] != null && p[k] !== ''; }, num = function (p, k, z) { return has(p, k) ? +p[k] : z; }, size = function (v) { return v && /[a-z%]/.test(v) ? v : (+v || 0) + 'px'; }, jobs = [], total = 0, bent = new Map(), had = new Map(), cut = new Map(); // cut — тексты, разбитые на слова или буквы
   var KIND = [
     ['opacity', ['o'], function (p) { return String(num(p, 'o', 1)); }], ['filter', ['b'], function (p) { return 'blur(' + num(p, 'b', 0) + 'px)'; }],
-    ['translate', ['x', 'y'], function (p) { return size((p || {}).x) + ' ' + size((p || {}).y); }], ['scale', ['s'], function (p) { return String(num(p, 's', 1)); }], ['rotate', ['r'], function (p) { return num(p, 'r', 0) + 'deg'; }]];
-  steps.forEach(function (s) {
+    ['translate', ['x', 'y'], function (p) { return size((p || {}).x) + ' ' + size((p || {}).y); }], ['scale', ['s', 'sx', 'sy'], function (p) { var s = num(p, 's', 1), x = s * num(p, 'sx', 1), y = s * num(p, 'sy', 1); return x === y ? String(x) : x + ' ' + y; }], ['rotate', ['r'], function (p) { return num(p, 'r', 0) + 'deg'; }]];
+  // Наклон и поворот в глубину ложатся поверх transform из стилей. Чего нет в шаге, остаётся от предыдущего
+  var BEND = ['rx', 'ry', 'kx', 'ky'], SHORT = ['o', 'b', 'x', 'y', 's', 'sx', 'sy', 'r', 'pe'].concat(BEND);
+  var base = function (el) { var v = ''; try { v = String(el.computedStyleMap().get('transform')); } catch (e) { v = getComputedStyle(el).transform; } return !v || v === 'none' ? '' : v + ' '; };
+  var bend = function (el, s) {
+    var m = bent.get(el) || { css: base(el), now: {} }, from = {}, to = {}, deep = has(s.p, 'pe') ? s.p.pe : has(s.q, 'pe') ? s.q.pe : 1000; bent.set(el, m);
+    BEND.forEach(function (k) { var here = has(s.p, k) || has(s.q, k); from[k] = here ? num(s.p, k, 0) : m.now[k] || 0; to[k] = here ? num(s.q, k, 0) : from[k]; }); m.now = to;
+    return [from, to].map(function (o) { return m.css + 'perspective(' + (+deep || 1000) + 'px) rotateX(' + o.rx + 'deg) rotateY(' + o.ry + 'deg) skew(' + o.kx + 'deg, ' + o.ky + 'deg)'; });
+  };
+  // Любое другое имя — само свойство CSS. Пусто — как в стилях; ширину и высоту auto браузер не тянет, поэтому меряем
+  var css = function (el, p, k) { if (has(p, k) && p[k] !== 'auto') return String(p[k]); return k === 'width' || k === 'height' ? getComputedStyle(el)[k] : null; };
+  steps.slice().sort(function (a, b) { return (+a.t || 0) - (+b.t || 0); }).forEach(function (s) {
+    var own = Object.keys(Object.assign({}, s.p, s.q)).filter(function (k) { return SHORT.indexOf(k) < 0 && (has(s.p, k) || has(s.q, k)); }), turns = BEND.some(function (k) { return has(s.p, k) || has(s.q, k); });
     var list = pick(s.to || ''); if (s.by && typeof vsSplit === 'function') { var parts = []; list.forEach(function (el) { if (!cut.has(el)) cut.set(el, vsSplit(el, s.by)); cut.get(el).groups.forEach(function (g) { parts = parts.concat(g); }); }); list = parts; }
     var turn = vsTurn(list.length, s.from);
     list.forEach(function (el, i) {
       var at = (+s.t || 0) + turn[i] * (+s.st || 0), d = Math.max(1, +s.d || 600), any = false;
       KIND.forEach(function (k) { if (!k[1].some(function (x) { return has(s.p, x) || has(s.q, x); })) return; any = true; jobs.push({ el: el, k: k[0], a: k[2](s.p), b: k[2](s.q), at: at, d: d, e: s.ease || 'ease-out' }); });
+      var add = function (k, a, b) { any = true; jobs.push({ el: el, k: k, a: a, b: b, at: at, d: d, e: s.ease || 'ease-out' }); };
+      if (turns) { var t = bend(el, s); add('transform', t[0], t[1]); }
+      own.forEach(function (k) { add(k.slice(0, 2) === '--' ? k : k.replace(/-([a-z])/g, function (m, c) { return c.toUpperCase(); }), css(el, s.p, k), css(el, s.q, k)); });
       if (any) total = Math.max(total, at + d);
     });
   });
   jobs.sort(function (a, b) { return a.at - b.at; });
   // Начальный кадр держит только первый шаг свойства, следующие вступают в свой черёд. Конец у всех общий, чтобы обратный ход был слаженным
   var runs = jobs.map(function (j) {
-    var m = had.get(j.el) || {}, first = !m[j.k], a = {}, b = {}; m[j.k] = 1; had.set(j.el, m); a[j.k] = j.a; b[j.k] = j.b;
+    var m = had.get(j.el) || {}, first = !m[j.k], a = {}, b = {}; m[j.k] = 1; had.set(j.el, m); if (j.a != null) a[j.k] = j.a; if (j.b != null) b[j.k] = j.b;
     var r = j.el.animate([a, b], { delay: j.at, duration: j.d, endDelay: total - j.at - j.d, easing: j.e, fill: first ? 'both' : 'forwards' }); r.pause(); r.currentTime = 0; return r;
   });
   var me = {
@@ -133,6 +147,19 @@ function vsText(el, f) {
   var me = { total: total, runs: runs, seek: function (v) { runs.forEach(function (a) { a.currentTime = Math.max(0, Math.min(1, v)) * total; }); }, stop: function () { if (ended) return; ended = true; runs.forEach(function (a) { a.cancel(); }); s.undo(); if (me.end) me.end(); } };
   if (f.run !== 'scroll') Promise.all(runs.map(function (a) { return a.finished; })).then(me.stop, function () {});
   return me;
+}
+/* Место блока на экране без сдвигов от анимаций: иначе блок, который едет сам, менял бы собственный отсчёт */
+function vsSpot(el, W) {
+  if (el.offsetTop == null) return el.getBoundingClientRect(); var y = 0, h = el.offsetHeight;
+  for (var x = el; x; x = x.offsetParent) y += x.offsetTop + (x === el ? 0 : x.clientTop); return { top: y - W.scrollY, height: h };
+}
+/* Отрезок прокрутки, на котором идёт движение: сколько пикселей до его начала и до конца. f.start и f.end: «top 80%» — верх блока дошёл до 80% высоты экрана, без них — от входа снизу до ухода вверх */
+function vsSpan(r, f, W) {
+  var edge = function (v) { var m = /^(top|center|bottom)\s+(-?[\d.]+)%?$/.exec(v) || [0, 'top', 100]; return (r.height * { top: 0, center: 0.5, bottom: 1 }[m[1]]) + r.top - W.innerHeight * m[2] / 100; };
+  var a = edge(f.start || 'top 100%'), b = edge(f.end || 'bottom 0%');
+  if (f.top) a = Math.max(a, -W.scrollY); // блок первого экрана начинает с нуля там, где он стоит без прокрутки
+  if (f.start || f.end) b = Math.min(b, W.document.documentElement.scrollHeight - W.innerHeight - W.scrollY);
+  return [a, b];
 }
 // Miatla Studio: поведение опубликованного сайта (меню, вкладки, слайдер, лайтбокс, анимации)
 (function () {
@@ -567,17 +594,13 @@ function vsText(el, f) {
   }
   // Насколько прокручено, от 0 до 1. Внутри закреплённого блока считает само закрепление
   function pinned(el) { return typeof vsPin === 'function' ? vsPin.of(el) : null; }
-  // Доля пути блока через экран. top — отсчёт от начала страницы: блок первого экрана при загрузке уже прошёл часть пути, для него ноль там, где он стоит без прокрутки
-  function passed(r, top) {
-    var H = innerHeight, v = (H - r.top) / (H + r.height), z = top ? Math.max(0, Math.min(0.99, (H - r.top - scrollY) / (H + r.height))) : 0; return (v - z) / (1 - z);
-  }
   // Свой слой на видеокарте: пока блок рядом с экраном, браузер двигает готовую картинку, а не рисует её заново на каждый кадр. Потом слой снимаем, чтобы не держать память
   function layers(zone, moves) { // moves: [[элемент, кадр, кадр…]]
     if (!window.IntersectionObserver) return; var set = new Map(), mine = [];
     moves.forEach(function (m) {
       var k = set.get(m[0]) || {}; set.set(m[0], k);
       if (m[0].textContent.trim() && m.slice(1).some(function (p) { return has(p, 's') && +p.s > 1; })) return; // текст крупнее своего размера на готовом слое может замылиться
-      m.slice(1).forEach(function (p) { if (has(p, 'x') || has(p, 'y')) k.translate = 1; if (has(p, 's')) k.scale = 1; if (has(p, 'r')) k.rotate = 1; });
+      m.slice(1).forEach(function (p) { if (has(p, 'x') || has(p, 'y')) k.translate = 1; if (has(p, 's') || has(p, 'sx') || has(p, 'sy')) k.scale = 1; if (['rx', 'ry', 'kx', 'ky'].some(function (b) { return has(p, b); })) k.transform = 1; if (has(p, 'r')) k.rotate = 1; });
     });
     new IntersectionObserver(function (es) {
       if (!es[es.length - 1].isIntersecting) { mine.splice(0).forEach(function (t) { t.style.willChange = ''; }); return; }
@@ -585,16 +608,7 @@ function vsText(el, f) {
       set.forEach(function (k, t) { var w = t.offsetWidth * t.offsetHeight, l = Object.keys(k); if (!l.length || !w || w > room || mine.length > 11 || getComputedStyle(t).willChange !== 'auto') return; room -= w; t.style.willChange = l.join(','); mine.push(t); });
     }, { rootMargin: '50% 0px' }).observe(zone);
   }
-  // Место блока на экране без сдвигов от анимаций: иначе блок, который едет сам, менял бы собственный отсчёт
-  function spot(el) {
-    if (el.offsetTop == null) return el.getBoundingClientRect(); var y = 0, h = el.offsetHeight;
-    for (var x = el; x; x = x.offsetParent) y += x.offsetTop + (x === el ? 0 : x.clientTop); return { top: y - scrollY, height: h };
-  }
-  // f.start и f.end: «top 80%» — верх блока дошёл до 80% высоты экрана
-  function edge(v, r) { var m = /^(top|center|bottom)\s+(-?[\d.]+)%?$/.exec(v) || [0, 'top', 100]; return (r.height * { top: 0, center: 0.5, bottom: 1 }[m[1]]) + r.top - innerHeight * m[2] / 100; } // сколько до этого места ещё прокручивать
-  function way(el, f) {
-    var r = spot(el), a = edge(f.start || 'top 100%', r), b = edge(f.end || 'bottom 0%', r); if (f.top) a = Math.max(a, -scrollY); b = Math.min(b, d.documentElement.scrollHeight - innerHeight - scrollY); return a < 0 ? Math.min(1, -a / Math.max(1, b - a)) : 0;
-  }
+  function way(r, f) { var s = vsSpan(r, f, window); return -s[0] / Math.max(1, s[1] - s[0]); } // доля пути, пройденная прокруткой
   // Всё, что зависит от прокрутки: сначала меряем все блоки, потом двигаем, и только то, что изменилось. lag — за сколько секунд движение догоняет страницу
   var acts = [], chase = 0, tick0 = 0;
   function put(a) { if (a.now !== a.was) { a.was = a.now; a.write(a.now); } }
@@ -663,14 +677,15 @@ function vsText(el, f) {
     var run = vsLine(cut ? f.tl.map(function (s) { return Object.assign({}, s, { by: '' }); }) : f.tl, pick); if (!cut) el.classList.add('fx-on'); if (!run.runs.length) { el.classList.add('fx-on'); return; }
     var go = function (v) { want = v; if (ready) run.go(v); }, move = null;
     var arm = function () { if ((f.on === 'load' || (f.on === 'view' && !f.repeat)) && rest) run.runs[0].onfinish = function () { over = true; run.stop(); }; }; // всё вернулось к своим стилям: отпускаем элементы
+    var build = function () { // ширина слов записана в пикселях: новый шрифт или другая ширина окна — режем заново, с того же места
+      if (over) return; var t = run.now(), a = run.runs[0], live = a.playState === 'running', dir = a.playbackRate > 0; W = innerWidth;
+      run.stop(); run = vsLine(f.tl, pick); arm(); run.seek(t); if (live) run.go(dir); if (move) move();
+    };
+    var sized = f.tl.some(function (s) { return [s.p, s.q].some(function (p) { return p && ('width' in p || 'height' in p); }); }); // размеры меряли в пикселях
     if (cut) {
-      var build = function () { // ширина слов записана в пикселях: новый шрифт или другая ширина окна — режем заново, с того же места
-        if (over) return; var t = run.now(), a = run.runs[0], live = a.playState === 'running', dir = a.playbackRate > 0; W = innerWidth;
-        run.stop(); run = vsLine(f.tl, pick); arm(); run.seek(t); if (live) run.go(dir); if (move) move();
-      };
       fonts(f.tl.filter(function (s) { return s.by; }).reduce(function (l, s) { return l.concat(pick(s.to || '')); }, []), function () { ready = true; build(); el.classList.add('fx-on'); if (want) run.go(true); }, build);
-      addEventListener('resize', function () { if (ready && innerWidth !== W) { clearTimeout(late); late = setTimeout(build, 150); } });
     } else arm();
+    if (cut || sized) addEventListener('resize', function () { if (ready && innerWidth !== W) { clearTimeout(late); late = setTimeout(build, 150); } });
     if (f.on === 'load') go(true);
     if (f.on === 'view') new IntersectionObserver(function (es, io) {
       var e = es[es.length - 1], near = e.isIntersecting && (e.intersectionRatio >= 0.2 || e.intersectionRect.height > innerHeight * 0.3);
@@ -679,7 +694,7 @@ function vsText(el, f) {
     if (f.on === 'click') el.addEventListener('click', function () { on = !on; go(on); });
     if (f.on === 'hover') { el.addEventListener('mouseenter', function () { go(true); }); el.addEventListener('mouseleave', function () { go(false); }); }
     if (f.on === 'scroll') {
-      move = onScroll(function () { var pin = pinned(el); return pin ? pin() : f.start || f.end ? way(el, f) : passed(el.getBoundingClientRect(), f.top); }, function (v) { run.seek(v * run.total); }, f.smooth);
+      move = onScroll(function () { var pin = pinned(el); return pin ? pin() : way(f.start || f.end ? vsSpot(el, window) : el.getBoundingClientRect(), f); }, function (v) { run.seek(v * run.total); }, f.smooth);
       layers(el, f.tl.filter(function (s) { return !s.by; }).reduce(function (l, s) { return l.concat(pick(s.to || '').map(function (t) { return [t, s.p, s.q]; })); }, []));
     }
   }
@@ -709,7 +724,7 @@ function vsText(el, f) {
         var a = el.animate([frame(f.p, f.q), frame(f.q, f.p)], { duration: 1000, fill: 'both' }); a.pause();
         var box = boxOf(el);
         onScroll(function () { // блок лежит прямо на странице — считаем по его собственному месту, без сдвига самой анимации
-          var pin = pinned(el); return pin ? pin() : f.start || f.end ? way(el, f) : passed(box === document.body ? spot(el) : box.getBoundingClientRect(), f.top);
+          var pin = pinned(el); return pin ? pin() : way(f.start || f.end || box === document.body ? vsSpot(el, window) : box.getBoundingClientRect(), f);
         }, function (v) { a.currentTime = v * 999; }, f.smooth);
         layers(box === document.body ? el : box, [[el, f.p, f.q]]);
       }

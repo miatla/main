@@ -190,6 +190,7 @@ p{margin-top:0px;margin-right:0px;margin-bottom:0px;margin-left:0px}
 .copy-link.mobile{top:1rem;right:1rem}
 .filter-panel.open{display:block}
 .all-item.off{display:none}
+.btn.visit{color:var(--text);background-color:var(--bg);background-image:none;box-shadow:none;white-space:nowrap}
 .logo-link:hover{rotate:-3deg}
 .nav-link:hover{transform:skew(0deg,-8deg)}
 .btn:hover{transform:scale(.97)}
@@ -256,7 +257,7 @@ p{margin-top:0px;margin-right:0px;margin-bottom:0px;margin-left:0px}
 .mobile-img{border-radius:2.5rem}
 .feedback{padding-left:2rem;padding-right:2rem}
 .case-nav{position:fixed;left:0;right:0;bottom:0;z-index:98;display:flex;justify-content:center;align-items:center;padding-top:1rem;padding-right:1rem;padding-bottom:1rem;padding-left:1rem;pointer-events:none}
-.case-nav-list{position:static;flex-direction:row;padding-top:0;pointer-events:auto}
+.case-nav-list{position:static;flex-direction:row;padding-top:0;pointer-events:auto;flex-wrap:wrap;justify-content:center}
 .all-grid{grid-template-columns:1fr 1fr 1fr}
 .not-found-code{font-size:14rem;line-height:1;letter-spacing:-.3125rem}
 .about-headline-block.my{height:100svh;border-top-style:solid;border-top-width:1px;border-top-color:var(--black-100);border-left-width:0}
