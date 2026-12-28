@@ -773,3 +773,31 @@ function vsSmooth(sec) {
   });
 }
 vsSmooth(1.5);
+
+/* Состояние current: ссылка на открытую страницу и ссылка на раздел, который сейчас на экране, получают aria-current. Попадает на сайт, только если current оформлен */
+function vsCurrent(win) {
+  var d = win.document, same = function (p) { return p.replace(/index\.html$/, '').replace(/\/+$/, ''); }, here = same(win.location.pathname), groups = [], held = null, wait = false;
+  [].forEach.call(d.querySelectorAll('a[href]'), function (a) {
+    if (a.hasAttribute('aria-current') || a.hasAttribute('data-open') || a.hasAttribute('data-void') || a.host !== win.location.host || same(a.pathname) !== here || (a.search && a.search !== win.location.search)) return;
+    var id = '', x; try { id = decodeURIComponent(a.hash.slice(1)); } catch (e) { return; }
+    if (!id) { if (!/#$/.test(a.getAttribute('href'))) a.setAttribute('aria-current', 'page'); return; }
+    x = d.getElementById(id); if (!x || (x.matches && x.matches('dialog,[popover]'))) return;
+    var box = a.closest('nav,ul,ol') || a.parentElement, g = groups.filter(function (y) { return y.box === box; })[0]; // у каждого меню своя текущая ссылка
+    if (!g) groups.push(g = { box: box, list: [] }); g.list.push({ a: a, x: x });
+  });
+  if (!groups.length) return;
+  function paint() {
+    wait = false; var h = win.innerHeight, end = win.scrollY > 0 && win.scrollY + h >= d.documentElement.scrollHeight - 2;
+    groups.forEach(function (g) {
+      var now = null, top = -Infinity; // раздел, чей верх последним прошёл четверть экрана; в самом низу страницы — последний видимый
+      g.list.forEach(function (i) { var r = i.x.getBoundingClientRect(); if ((r.width || r.height) && r.top <= (end ? h - 1 : h / 4) && r.top > top) { now = i.x; top = r.top; } });
+      if (held && g.list.some(function (i) { return i.x === held; })) now = held;
+      g.list.forEach(function (i) { if (i.x === now) i.a.setAttribute('aria-current', 'location'); else i.a.removeAttribute('aria-current'); });
+    });
+  }
+  function later() { if (!wait) { wait = true; win.requestAnimationFrame(paint); } }
+  ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (t) { win.addEventListener(t, function () { held = null; }, { passive: true }); }); // дальше человек листает сам
+  groups.forEach(function (g) { g.list.forEach(function (i) { i.a.addEventListener('click', function () { held = i.x; paint(); }); }); });
+  win.addEventListener('scroll', later, { passive: true }); win.addEventListener('resize', later); win.addEventListener('load', later); paint();
+}
+vsCurrent(window);
