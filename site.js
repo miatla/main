@@ -194,7 +194,7 @@ function vsSpan(r, f, W) {
   all('.vs-drop').forEach(function (x) {
     var b = x.querySelector('.vs-drop-btn'), menu = x.closest('.vs-nav-menu'), list = x.querySelector('.vs-drop-list');
     var set = function (v) { x.classList.toggle('open', v); b.setAttribute('aria-expanded', v); };
-    set(false);
+    set(false); x.vsShut = function () { set(false); };
     b.addEventListener('click', function () { set(!x.classList.contains('open')); });
     // в свёрнутом меню список раздвигает пункты: щелчок по соседнему пункту его не закрывает, чтобы меню не прыгало под пальцем
     d.addEventListener('click', function (e) { if (x.contains(e.target) ? menu && e.target.closest('a') : !(menu && menu.contains(e.target) && !e.target.closest('a') && getComputedStyle(list).position === 'static')) set(false); });
@@ -259,24 +259,32 @@ function vsSpan(r, f, W) {
     b.addEventListener('click', next); draw();
     list.vsMore = function (l) { all(':scope>*', list).forEach(function (k) { k.style.setProperty('display', 'none', 'important'); }); kids = l; shown = step; b.style.removeProperty('display'); draw(); };
   });
-  // Фильтр и сортировка списка: кнопки [data-filter] и <select data-sort> рядом со списком
+  // Фильтры и сортировка списка: кнопки [data-filter], сброс [data-filter-reset] и <select data-sort> рядом со списком
   all('[data-filter-by],[data-sort-by]').forEach(function (list) {
-    var kids = Array.prototype.slice.call(list.children), pick = '', order = 0;
+    var kids = Array.prototype.slice.call(list.children), keys = (list.getAttribute('data-filter-by') || '').split(' ').filter(Boolean), pick = [], sets = [], order = 0;
     var near = function (s) { for (var p = list.parentElement; p; p = p.parentElement) { var x = p.querySelector(s); if (x) return x; } return null; };
     var val = function (k) { return k.getAttribute('data-s') || ''; }, num = function (x) { return x !== '' && !isNaN(x); };
     var draw = function () {
       var l = kids.slice(); // пустые значения всегда в конце
       if (order) l.sort(function (a, b) { var x = val(a), y = val(b); if (!x || !y) return x ? -1 : y ? 1 : 0; return (order === 1 ? 1 : -1) * (num(x) && num(y) ? x - y : x.localeCompare(y)); });
       l.forEach(function (k) { list.appendChild(k); });
-      var on = l.filter(function (k) { return !pick || JSON.parse(k.getAttribute('data-f') || '[]').indexOf(pick) >= 0; });
+      var on = l.filter(function (k) { return keys.every(function (x, j) { return !pick[j] || JSON.parse(k.getAttribute('data-f' + (j ? j + 1 : '')) || '[]').indexOf(pick[j]) >= 0; }); });
       if (list.vsMore) return list.vsMore(on);
       l.forEach(function (k) { if (on.indexOf(k) >= 0) k.style.removeProperty('display'); else k.style.setProperty('display', 'none', 'important'); }); dispatchEvent(new Event('resize'));
     };
-    var box = list.hasAttribute('data-filter-by') && near('[data-filters]'), sel = list.hasAttribute('data-sort-by') && near('select[data-sort]'), chips = box ? all('[data-filter]', box) : [];
+    var sel = list.hasAttribute('data-sort-by') && near('select[data-sort]'), reset = keys.length && near('[data-filter-reset]');
+    keys.forEach(function (key, j) {
+      var box = keys.length < 2 ? near('[data-filters]') : near('[data-filters="' + key + '"]') || (!j && near('[data-filters=""]')); if (!box) return;
+      var chips = all('[data-filter]', box), drop = box.closest('.vs-drop'), top = drop && drop.querySelector('.vs-drop-btn'), name = top && top.innerHTML;
+      var set = sets[j] = function (v) { // в выпадающем списке выбранное значение видно на самой кнопке
+        pick[j] = v; chips.forEach(function (x) { var on = x.getAttribute('data-filter') === v; x.setAttribute('aria-pressed', on); if (on && top) { if (v) top.textContent = x.textContent.trim(); else top.innerHTML = name; } }); if (!v && top) top.innerHTML = name;
+      };
     chips.forEach(function (b) {
-      var go = function (e) { e.preventDefault(); pick = b.getAttribute('data-filter'); chips.forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); };
+      var go = function (e) { e.preventDefault(); set(b.getAttribute('data-filter')); draw(); if (drop) { drop.vsShut(); top.focus(); } };
       if (b.tagName !== 'BUTTON') { b.setAttribute('role', 'button'); b.tabIndex = 0; b.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') go(e); }); } b.addEventListener('click', go);
     });
+    });
+    if (reset) reset.addEventListener('click', function (e) { e.preventDefault(); sets.forEach(function (f) { f(''); }); draw(); });
     if (sel) { sel.addEventListener('change', function () { order = sel.selectedIndex; draw(); }); sel.selectedIndex = 0; }
   });
   // Миниатюры меняют большое фото: ближайшую картинку вне списка. Она сама становится первой миниатюрой
