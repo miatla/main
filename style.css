@@ -196,12 +196,13 @@ p{margin-top:0px;margin-right:0px;margin-bottom:0px;margin-left:0px}
 .pf-reset{padding-top:.5rem;padding-right:0px;padding-bottom:.5rem;padding-left:0px;border-style:solid;border-width:0px;color:var(--text);background-color:transparent;font-size:.875rem;font-weight:400;text-decoration:underline;cursor:pointer}
 .pf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem .25rem;padding-top:0px;padding-right:.25rem;padding-bottom:8rem;padding-left:.25rem}
 .pf-card{display:flex;flex-direction:column;gap:1rem;min-width:0;color:var(--text);text-decoration:none}
-.pf-view{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:flex-end;padding-top:2rem;padding-right:2rem;padding-bottom:2rem;padding-left:2rem;color:var(--bg);background-image:linear-gradient(266deg,#0000,#00000080);backdrop-filter:blur(.5rem);-webkit-backdrop-filter:blur(.5rem);opacity:0;transition:opacity .4s}
+.pf-view{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:flex-end;padding-top:1.25rem;padding-right:1.25rem;padding-bottom:1.25rem;padding-left:1.25rem;color:var(--bg);opacity:0;transition:opacity .25s}
 .pf-caption{display:flex;flex-direction:column;gap:.375rem;padding-top:0px;padding-right:1rem;padding-bottom:0px;padding-left:1rem}
 .pf-name{font-size:1rem;line-height:1.5;letter-spacing:-.02em;text-transform:uppercase;text-wrap:balance}
 .pf-tags{display:flex;flex-wrap:wrap;gap:.125rem .75rem}
 .pf-tag{color:var(--black-700);font-size:.8125rem;font-weight:400}
 .pf-empty{display:none;flex-direction:column;align-items:center;gap:1.5rem;padding-top:4rem;padding-right:2rem;padding-bottom:12rem;padding-left:2rem;text-align:center}
+.pf-img{transition:transform .6s var(--ease)}
 .btn.big{padding-top:.65rem;padding-right:2rem;padding-bottom:.65rem;padding-left:2rem;color:var(--text);background-color:var(--bg);background-image:none;box-shadow:none;font-weight:400}
 .btn.inverse{color:var(--text);background-color:#0000001a}
 .btn.plain{padding-top:.5rem;padding-right:1.3rem;padding-bottom:.5rem;padding-left:1.3rem;border-radius:.5rem;background-color:#ffffff26;background-image:none;box-shadow:none;font-size:1rem;letter-spacing:.01rem;text-transform:none}
@@ -220,7 +221,9 @@ p{margin-top:0px;margin-right:0px;margin-bottom:0px;margin-left:0px}
 .copy-link.mobile{top:1rem;right:1rem}
 .filter-panel.open{display:block}
 .button.show-more-btn{margin-left:auto;margin-right:auto;padding-top:.5rem;padding-right:1.5rem;padding-bottom:.5rem;padding-left:1.5rem;font-weight:300;font-size:.9rem;text-transform:uppercase;border-radius:2rem}
+.btn.pf-btn{padding-top:.6rem;padding-right:1.2rem;padding-bottom:.6rem;padding-left:1.2rem;color:var(--text);background-color:var(--bg);background-image:none;box-shadow:0 .25rem 1rem #00000026;font-weight:400}
 .pf-card:where(:hover,:focus-visible,:has(:focus-visible)) .pf-view{opacity:1}
+.pf-card:where(:hover,:focus-visible,:has(:focus-visible)) .pf-img{transform:scale(1.03)}
 .logo-link:hover{rotate:-3deg}
 .nav-link:hover{transform:skew(0deg,-8deg)}
 .btn:hover{transform:scale(.97)}
