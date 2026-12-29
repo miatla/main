@@ -19,131 +19,27 @@
 .vs-nav.open .vs-nav-btn::after{transform:rotate(-45deg)}
 .vs-nav.open{mix-blend-mode:normal}
 </style></div></div><div><script>
-/* Эффект воды. Чтобы убрать всё сразу, удалите слой «Water motion» в компоненте Navbar */
+/* Лёгкие штрихи. Чтобы убрать всё сразу, удалите слой «Light motion» в компоненте Navbar */
 (function(){var s=document.createElement("style");s.textContent=[
-".wt{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;visibility:hidden}",
-".wt.on{visibility:visible}",
-".footer .wt{z-index:0}",
-".footer>.container{position:relative;z-index:1}",
-".wt-edge{position:absolute;left:0;top:-1px;width:100%;height:120px;z-index:1;pointer-events:none;overflow:visible;display:block}",
-".wt-edge path{fill:var(--bg)}",
-"@media (hover:hover){",
-".portfolio-item .portfolio-link{backdrop-filter:none;-webkit-backdrop-filter:none;background-image:linear-gradient(180deg,#000000b8,#00000052 55%,#0000003d)}",
-".pf-card:hover .pf-img{transform:none}",
+"@media (prefers-reduced-motion:no-preference){",
+".lm-wait{clip-path:inset(100% 0 0 0)}",
+".lm-in{animation:lm-open 1s cubic-bezier(.22,.8,.2,1) both}",
+".faq-item[open] .faq-text{animation:lm-rise .5s cubic-bezier(.22,.8,.2,1)}",
 "}",
-".wt-ink{position:absolute;display:block;pointer-events:none}",
-".big-title{position:relative}",
-".wt-wet{-webkit-text-fill-color:transparent}",
-".process-sticky>.wt{z-index:-1}",
-".about-headline-block.my{isolation:isolate}",
-".about-headline-block.my>.wt{z-index:-1}",
-".award-container{perspective:900px}",
-".about-upwork-img{box-shadow:0 1.75rem 3rem #0000001f,0 .25rem .75rem #0000000f}",
-".award-container:has(.wt-raft) .sep-vertical{display:none}",
-".award-container:has(.wt-raft){gap:2.5rem}",
-".wt-raft{flex-flow:row wrap;justify-content:center;gap:2.25rem 1.75rem;padding:0;border:0;background:none;box-shadow:none;perspective:900px}",
-".wt-raft .award-image{box-sizing:border-box;width:auto;height:3.5rem;max-width:11.5rem;max-height:none;margin:0;padding:1.1rem 1.35rem;border:1px solid var(--black-100);border-radius:.5rem;background:linear-gradient(#fff 42%,#f4f4f4);box-shadow:0 1.25rem 2rem #0000001a,0 .2rem .5rem #0000000d;opacity:0;filter:blur(8px);transform:translateY(1.5rem) scale(.9);transition:opacity .9s ease-out,filter 1.1s ease-out,transform 1.3s cubic-bezier(.16,.8,.3,1)}",
-".wt-raft .award-image:nth-child(2){top:.75rem;position:relative}",
-".wt-raft .award-image.wt-up{opacity:1;filter:none;transform:none}"
+"@keyframes lm-open{from{clip-path:inset(100% 0 0 0);scale:1.12}to{clip-path:inset(0);scale:1}}",
+"@keyframes lm-rise{from{opacity:0;translate:0 .75rem}}",
+"@media (hover:hover){",
+".service-row>*{transition:opacity .35s,translate .45s cubic-bezier(.22,.8,.2,1)}",
+".services-table:hover .service-row:not(:hover)>*{opacity:.4}",
+".service-row:hover>.card-title{translate:.6rem 0}",
+"}"
 ].join("\n");document.head.appendChild(s)})();
+/* превью работ открываются снизу вверх, один раз, когда до них долистали */
 (function(){
-if(window.water||matchMedia('(prefers-reduced-motion: reduce)').matches)return;window.water=1;
-var fine=matchMedia('(hover:hover) and (pointer:fine)').matches,
-$=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))},
-lim=function(v,a,b){return v<a?a:v>b?b:v};
-
-/* общий цикл: работает, только пока вода движется. step — 60 раз в секунду, draw — каждый кадр */
-var live=[],id=0,last=0,acc=0;
-function wake(o){if(live.indexOf(o)<0)live.push(o);if(!id){last=performance.now();acc=0;id=requestAnimationFrame(tick)}}
-function tick(now){acc=Math.min(.05,acc+(now-last)/1000);last=now;var n=0;while(acc>=1/60){acc-=1/60;n++}
- live=live.filter(function(o){for(var i=0;i<n;i++)o.step();return o.draw(n)!==false});id=live.length?requestAnimationFrame(tick):0}
-
-/* поверхность воды: сетка высот, по которой расходятся круги, и преломление картинки через WebGL */
-var VS='attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0.,1.);}',
-FS='precision highp float;varying vec2 u;uniform sampler2D h,t;uniform vec2 px,cv;uniform float mode,time,fade;void main(){vec2 g=(texture2D(h,u).rg*255.-128.)/127.;float l=g.x*.6+g.y*.8;if(mode>2.5){vec2 q=u*cv+g*.12;float c=0.;vec2 p=mod(q*6.2832,6.2832)-250.;vec2 i=p;float s=1.;for(int n=0;n<5;n++){float k=time*(1.-3.5/float(n+1));i=p+vec2(cos(k-i.x)+sin(k+i.y),sin(k-i.y)+cos(k+i.x));s+=1./length(vec2(p.x/(sin(i.x+k)/.005),p.y/(cos(i.y+k)/.005)));}s=1.17-pow(s/5.,1.4);c=clamp(pow(abs(s),8.),0.,1.);float a=(.06*(1.-c)+clamp(-l*.42,0.,.12))*fade;gl_FragColor=vec4(0.,0.,0.,a);return;}if(mode>1.5){gl_FragColor=texture2D(t,clamp(u+g*px,0.,1.));return;}if(mode>.5){float a=clamp(l*1.1,0.,.42)+clamp(-l*.35,0.,.12);gl_FragColor=vec4(vec3(a),a);return;}vec2 q=clamp(u+g*px,0.,1.);vec3 c=texture2D(t,(q-.5)*cv+.5).rgb;gl_FragColor=vec4(c+l*.3*(.35+c),1.);}';
-function Water(mode,gain){this.gain=(gain||1)*127;var c=this.c=document.createElement('canvas'),g=this.g=c.getContext('webgl',{alpha:true,antialias:false,powerPreference:'low-power'});c.className='wt';c.setAttribute('aria-hidden','true');this.mode=mode;this.time=20;this.fade=0;this.ok=!!g;if(!g)return;
- var me=this,P=g.createProgram();[[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]].forEach(function(x){var s=g.createShader(x[0]);g.shaderSource(s,x[1]);g.compileShader(s);g.attachShader(P,s)});g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS)){this.ok=false;return}g.useProgram(P);
- g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.bindAttribLocation(P,0,'p');var a=g.getAttribLocation(P,'p');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
- this.U={};['h','t','px','cv','mode','time','fade'].forEach(function(n){me.U[n]=g.getUniformLocation(P,n)});
- this.T=[0,1].map(function(i){var t=g.createTexture();g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,t);[[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE],[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR]].forEach(function(p){g.texParameteri(g.TEXTURE_2D,p[0],p[1])});return t});
- g.uniform1i(this.U.h,0);g.uniform1i(this.U.t,1);g.uniform1f(this.U.mode,mode);c.addEventListener('webglcontextlost',function(){me.ok=false;me.show(false)})}
-Water.prototype.show=function(b){this.c.classList.toggle('on',b);if(this.ink)this.ink.h.classList.toggle('wt-wet',b)};
-Water.prototype.attach=function(src,host,after){this.show(false);this.src=src;this.host=host;this.fresh=true;if(after)after.parentNode.insertBefore(this.c,after.nextSibling);else host.insertBefore(this.c,host.firstChild);this.size()};
-Water.prototype.size=function(){var w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h||w===this.w&&h===this.ht&&!this.fresh)return;this.w=w;this.ht=h;var d=Math.min(devicePixelRatio||1,[1.5,1,2,.6][this.mode]);this.c.width=Math.round(w*d);this.c.height=Math.round(h*d);this.cell=Math.max(4,w/200,h/200);this.nx=Math.ceil(w/this.cell)+2;this.ny=Math.ceil(h/this.cell)+2;var n=this.nx*this.ny;this.A=new Float32Array(n);this.B=new Float32Array(n);this.D=new Uint8Array(n*4);this.shot=false;this.fresh=false;this.g.viewport(0,0,this.c.width,this.c.height)};
-/* снимок: фото один раз, видео — каждый кадр */
-Water.prototype.shoot=function(){var g=this.g,s=this.src;if(this.mode===1)return true;if(this.mode===3){g.uniform2f(this.U.cv,this.w/620,this.ht/620);return true}if(this.mode===2)return this.write();g.activeTexture(g.TEXTURE1);
- if(s.tagName==='VIDEO'){if(s.readyState<2)return false;g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,s);var k=Math.max(this.w/s.videoWidth,this.ht/s.videoHeight);g.uniform2f(this.U.cv,this.w/(s.videoWidth*k),this.ht/(s.videoHeight*k));return true}
- if(this.shot)return true;if(!s.complete||!s.naturalWidth)return false;var c=document.createElement('canvas'),x=c.getContext('2d'),W=c.width=this.c.width,H=c.height=this.c.height,m=Math.max(W/s.naturalWidth,H/s.naturalHeight);x.imageSmoothingQuality='high';x.drawImage(s,(W-s.naturalWidth*m)/2,(H-s.naturalHeight*m)/2,s.naturalWidth*m,s.naturalHeight*m);g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,c);g.uniform2f(this.U.cv,1,1);return this.shot=true};
-Water.prototype.drop=function(x,y,r,f){if(!this.ok)return;this.size();if(!this.A)return;var c=this.cell,cx=x/c+1,cy=y/c+1,R=r/c,nx=this.nx,ny=this.ny;for(var j=Math.max(1,Math.ceil(cy-R));j<=Math.min(ny-2,cy+R);j++)for(var i=Math.max(1,Math.ceil(cx-R));i<=Math.min(nx-2,cx+R);i++){var d=Math.hypot(i-cx,j-cy)/R;if(d<1)this.A[j*nx+i]-=f*(.5+.5*Math.cos(d*Math.PI))}this.max=1;wake(this)};
-Water.prototype.step=function(){if(!this.max)return;var A=this.A,B=this.B,nx=this.nx,ny=this.ny,m=0,e=this.mode===2?.16:.05;for(var j=1;j<ny-1;j++)for(var i=1,k=j*nx+1;i<nx-1;i++,k++){var v=((A[k-1]+A[k+1]+A[k-nx]+A[k+nx])*.5-B[k])*.978;B[k]=v}
- /* лёгкая вязкость убирает мелкую рябь */
- for(j=1;j<ny-1;j++)for(i=1,k=j*nx+1;i<nx-1;i++,k++){var q=B[k]*(1-e*4)+(B[k-1]+B[k+1]+B[k-nx]+B[k+nx])*e;B[k]=q;if(q>m)m=q;else if(-q>m)m=-q}
- this.A=B;this.B=A;this.max=m};
-/* буквы рисуются на холсте точно там, где стоят на странице */
-Water.prototype.write=function(){var k=this.ink,h=k.h,b=h.getBoundingClientRect(),z=b.width/h.offsetWidth||1;if(z>1.2)for(var i=0;i<this.A.length;i++){this.A[i]*=.86;this.B[i]*=.86}
- var sig=this.c.width+z.toFixed(2);k.ch.forEach(function(e){sig+=e.el.style.transform+e.el.style.opacity});if(sig===k.sig&&this.shot)return true;k.sig=sig;this.shot=true;
- var c=k.cv,x=k.cx,d=this.c.width/this.w,p=k.pad;if(c.width!==this.c.width||c.height!==this.c.height){c.width=this.c.width;c.height=this.c.height}else x.clearRect(0,0,c.width,c.height);x.save();x.scale(d,d);x.textBaseline='alphabetic';
- k.ch.forEach(function(e){var q=e.el.getBoundingClientRect(),o=e.el.style.opacity;x.globalAlpha=o===''?1:+o;x.font=e.font;x.fillStyle=e.color;if(e.a===undefined){var m=x.measureText(e.s);e.a=Math.round(m.fontBoundingBoxAscent);e.d=Math.round(m.fontBoundingBoxDescent)}x.fillText(e.s,(q.left-b.left)/z+p,(q.top-b.top)/z+p+(q.height/z-e.a-e.d)/2+e.a)});x.restore();
- var g=this.g;g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);return true};
-Water.prototype.draw=function(n){if(!this.ok)return false;var bed=this.mode===3;if(bed){if(!this.view)return false;this.time+=n/110;this.fade=Math.min(1,this.fade+n/70);if(!n)return}if(this.max<.006){if(this.max){this.A.fill(0);this.B.fill(0);this.max=0}if(!bed){this.show(false);return false}}if(!n&&this.c.classList.contains('on')&&!(this.src&&this.src.tagName==='VIDEO'))return;if(!this.shoot())return;
- var g=this.g,A=this.A,D=this.D,G=this.gain,nx=this.nx,ny=this.ny;for(var j=1;j<ny-1;j++)for(var i=1,k=j*nx+1;i<nx-1;i++,k++){D[k*4]=128+lim((A[k-1]-A[k+1])*G,-127,127);D[k*4+1]=128+lim((A[k-nx]-A[k+nx])*G,-127,127)}
- for(i=0;i<nx;i++){D[i*4]=D[i*4+1]=128;k=((ny-1)*nx+i)*4;D[k]=D[k+1]=128}for(j=0;j<ny;j++){k=j*nx*4;D[k]=D[k+1]=128;k+=(nx-1)*4;D[k]=D[k+1]=128}
- g.activeTexture(g.TEXTURE0);g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,nx,ny,0,g.RGBA,g.UNSIGNED_BYTE,D);var s=this.ink?this.ink.size*.34:lim(this.w*.05,18,46);if(bed){g.uniform1f(this.U.time,this.time);g.uniform1f(this.U.fade,this.fade)}g.uniform2f(this.U.px,s/this.w,s/this.ht);g.drawArrays(g.TRIANGLES,0,3);if(!this.c.classList.contains('on'))this.show(true)};
-
-/* курсор ведёт по воде, щелчок или касание бросает каплю */
-function follow(area,get,k){var X=null,Y=0;
- if(fine)area.addEventListener('pointermove',function(e){var w=get(e);if(!w||!w.ok)return;var b=w.host.getBoundingClientRect(),z=b.width/w.host.clientWidth||1,x=(e.clientX-b.left)/z,y=(e.clientY-b.top)/z;if(X!==null){var d=Math.hypot(x-X,y-Y);if(d>3)w.drop(x,y,24*k,Math.min(.2,d*.007))}X=x;Y=y});
- area.addEventListener('pointerleave',function(){X=null});
- area.addEventListener('pointerdown',function(e){var w=get(e);if(!w||!w.ok)return;var b=w.host.getBoundingClientRect(),z=b.width/w.host.clientWidth||1;w.drop((e.clientX-b.left)/z,(e.clientY-b.top)/z,34*k,.9)})}
-function seen(el,f,part){var o=new IntersectionObserver(function(l){l.forEach(function(e){if(e.isIntersecting){o.disconnect();f()}})},{threshold:part||.5});o.observe(el)}
-
-/* заголовок виден через воду: слово искривляется целиком, буквы не прыгают */
-var inks=[],it=0;
-function ink(h){var q=inks.filter(function(p){return p.ink&&p.ink.h===h&&p.host.isConnected})[0];if(q)return q;var ch=$$('[aria-hidden] span',h).filter(function(s){return !s.children.length&&s.textContent.trim()});if(!ch.length)return null;
- if(inks.length<(fine?2:1)){q=new Water(2,1.1);inks.push(q)}else q=inks[it++%inks.length];if(!q.ok)return q;q.show(false);if(q.host)q.host.remove();
- var f=getComputedStyle(h),size=parseFloat(f.fontSize),pad=Math.round(size*.35),box=document.createElement('span'),cv=document.createElement('canvas');box.className='wt-ink';box.setAttribute('aria-hidden','true');box.style.inset=-pad+'px';h.appendChild(box);
- q.ink={h:h,size:size,pad:pad,cv:cv,cx:cv.getContext('2d'),ch:ch.map(function(el){var c=getComputedStyle(el),t=el.textContent;return {el:el,s:c.textTransform==='uppercase'?t.toUpperCase():t,font:c.fontStyle+' '+c.fontWeight+' '+c.fontSize+' '+c.fontFamily,color:c.color}})};q.max=0;q.attach(null,box);return q}
-function wet(h){var k=parseFloat(getComputedStyle(h).fontSize)/52;follow(h,function(){return ink(h)},k);if(!fine)seen(h,function(){setTimeout(function(){var q=ink(h);if(q&&q.ok)q.drop(q.w*.5,q.ht*.5,40*k,.8)},700)},1)}
-
-/* дно с бликами: светлая вода, живёт, пока секция на экране */
-function bed(host,first){var w=new Water(3,1);if(!w.ok)return null;w.max=0;w.attach(null,host,first);w.c.classList.add('wt-bed');new IntersectionObserver(function(l){w.view=l[l.length-1].isIntersecting;if(w.view){w.size();wake(w)}}).observe(host);return w}
-
-/* плавучесть: предмет медленно качается на воде и отклоняется за курсором; b: far — сдвиг, tilt — наклон, bob — качка */
-function floats(list,view){var t=0,on=false,o={step:function(){t+=1/60;list.forEach(function(b){b.x+=(b.X-b.x)*.04;b.y+=(b.Y-b.y)*.04})},draw:function(){if(!on)return false;list.forEach(function(b){var f=b.phase,bob=Math.sin(t*.9+f)*b.bob,sway=Math.sin(t*.6+f*1.7)*b.bob*.4,z=Math.sin(t*.7+f*2.3)*b.roll,rx=-b.y*b.tilt+Math.sin(t*.8+f)*b.roll*1.5,ry=b.x*b.tilt+Math.cos(t*.65+f)*b.roll*1.5,a=Math.hypot(rx,ry,z)||.001;b.el.style.translate=(b.x*b.far+sway).toFixed(2)+'px '+(b.y*b.far+bob).toFixed(2)+'px';b.el.style.rotate=(rx/a).toFixed(3)+' '+(ry/a).toFixed(3)+' '+(z/a).toFixed(3)+' '+a.toFixed(3)+'deg'})}};
- list.forEach(function(b){b.x=b.y=b.X=b.Y=0;if(!fine)return;b.area.addEventListener('pointermove',function(e){var r=b.area.getBoundingClientRect();b.X=lim((e.clientX-r.left)/r.width*2-1,-1,1);b.Y=lim((e.clientY-r.top)/r.height*2-1,-1,1)});b.area.addEventListener('pointerleave',function(){b.X=b.Y=0})});
- new IntersectionObserver(function(l){on=l[l.length-1].isIntersecting;if(on)wake(o)}).observe(view)}
-
-/* верхний край чёрных секций: волна от прокрутки, в покое — ровная линия */
-var edges=[];
-function edge(sec){var NS='http://www.w3.org/2000/svg',g=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');g.setAttribute('class','wt-edge');g.setAttribute('aria-hidden','true');g.appendChild(p);sec.insertBefore(g,sec.firstChild);
- var o={sec:sec,a:0,to:0,t:0,step:function(){o.a+=(o.to-o.a)*(o.to>o.a?.07:.018);o.to*=.94;o.t+=1/60},draw:function(){if(o.a<.4&&o.to<.4){o.a=0;p.setAttribute('d','');return false}var w=sec.clientWidth,n=w<600?14:28,d='M0 0H'+w,k=Math.PI*2/Math.max(520,w*.62),pt=[],i;for(i=n;i>=0;i--){var x=w*i/n;pt.push([x,1+o.a*(.5+.3*Math.sin(x*k-o.t*1.7)+.2*Math.sin(x*k*1.9+o.t*1.2))])}d+='V'+pt[0][1].toFixed(1);for(i=1;i<pt.length-1;i++)d+='Q'+pt[i][0].toFixed(1)+' '+pt[i][1].toFixed(1)+' '+((pt[i][0]+pt[i+1][0])/2).toFixed(1)+' '+((pt[i][1]+pt[i+1][1])/2).toFixed(1);p.setAttribute('d',d+'L0 '+pt[n][1].toFixed(1)+'Z')}};edges.push(o)}
-var sy=scrollY;addEventListener('scroll',function(){var v=Math.abs(scrollY-sy);sy=scrollY;edges.forEach(function(o){var t=o.sec.getBoundingClientRect().top;if(t>-120&&t<innerHeight){o.to=Math.min(Math.min(64,innerWidth*.08),Math.max(o.to,v*2.2));wake(o)}})},{passive:true});
-
-function start(){
- var v=$('.hero-section video');if(v){var hs=$('.hero-section'),w=new Water(0,2.6);if(w.ok){w.attach(v,v.parentNode,v);follow(hs,function(){return w},1.5);setTimeout(function(){if(scrollY<innerHeight*.5)w.drop(w.w*.68,w.ht*.42,60,.9)},1400)}}
- var cat=$('.about-img');if(cat){var wc=null,mk=function(){if(!wc){wc=new Water(0,5);if(wc.ok)wc.attach(cat,cat.parentNode,cat)}return wc};follow(cat.parentNode,mk,1.3);seen(cat,function(){var q=mk();if(q.ok)setTimeout(function(){q.drop(q.w*.5,q.ht*.45,56,.9)},500)},.6)}
- /* работы: три поверхности на все карточки */
- var pool=[],turn=0,gr=$('.portfolio-item');if(gr&&fine)(function warm(){if(pool.length<3){pool.push(new Water(0,.75));setTimeout(warm,400)}})();function card(it){var q=pool.filter(function(p){return p.item===it})[0]||null;if(q)return q;if(pool.length<(fine?3:2)){q=new Water(0,.75);pool.push(q)}else q=pool[turn++%pool.length];if(!q.ok)return q;var im=$('.portfolio-thumbnail',it);if(!im)return null;q.item=it;q.max=0;q.attach(im,it,im);return q}
- $$('.portfolio-item').forEach(function(it){follow(it,function(){return card(it)},.9);if(!fine)seen(it,function(){var q=card(it);if(q&&q.ok)q.drop(q.w*.5,q.ht*.5,34,.8)},.85)});
- var f=$('.footer');if(f){var wf=null,mf=function(){if(!wf){wf=new Water(1);if(wf.ok)wf.attach(null,f)}return wf};follow(f,mf,1.6);seen(f,function(){var q=mf();if(q.ok)setTimeout(function(){q.drop(q.w*.5,q.ht*.55,60,1)},400)},.5)}
- $$('.big-title').forEach(wet);
-
- /* вторая секция: профиль плавает на воде, награды всплывают вокруг него */
- var my=$('.about-headline-block.my'),up=$('.about-upwork-img');if(my&&up){var wb=bed(my),aw=$$('.award-image',my),raft=$('.award-logos',my);raft.classList.add('wt-raft');
-  floats([{el:up,area:my,far:10,tilt:7,bob:6,roll:.5,phase:0}].concat(aw.map(function(e,i){return {el:e,area:my,far:[-14,20,-8][i%3],tilt:9,bob:[8,6,9][i%3],roll:.9,phase:1.7+i*2.1}})),my);
-  var spot=function(e,r,f){if(!wb)return;var a=my.getBoundingClientRect(),b=e.getBoundingClientRect(),z=a.width/my.clientWidth||1;wb.drop((b.left+b.width/2-a.left)/z,(b.top+b.height/2-a.top)/z,r,f)};
-  seen(raft,function(){spot(up,130,.7);aw.forEach(function(e,i){setTimeout(function(){e.classList.add('wt-up');spot(e,80,.9)},350+i*420)})},.6);
-  var n=0;setInterval(function(){if(wb&&wb.view&&!document.hidden){var e=[up].concat(aw)[n++%(aw.length+1)];spot(e,e===up?120:70,.4)}},2600);
-  if(wb)follow(my,function(){return wb},1.3)}
-
- /* Working process: карточки держатся на плаву и гонят волну по воде и по заголовку */
- var st=$('.process-sticky');if(st){var ws=bed(st),cs=$$('.working-card',st),pt=$('.process-title',st),was=[];floats(cs.map(function(e,i){return {el:e,area:e,far:7,tilt:2.4,bob:5,roll:.35,phase:i*1.9}}),st);
-  if(ws){follow(st,function(){return ws},1.4);var turnc=0,wakes={step:function(){},draw:function(n){if(!ws.view)return false;if(!n)return;var a=st.getBoundingClientRect();cs.forEach(function(e,i){var b=e.getBoundingClientRect(),x=b.left+b.width/2-a.left,y=b.top+b.height/2-a.top,p=was[i];was[i]=[x,y];if(!p)return;var v=Math.hypot(x-p[0],y-p[1]);if(v<1.5||v>200)return;var f=Math.min(.22,v*.012);if(y>-100&&y<a.height+150){ws.drop(x,y-b.height*.4,90,f);if(pt&&fine){var h=pt.getBoundingClientRect();if(h.width<a.width*1.05&&b.top<h.bottom&&b.bottom>h.top){var q=ink(pt);if(q&&q.ok){var z=h.width/pt.offsetWidth||1;q.drop((b.left+b.width/2-h.left)/z+q.ink.pad,(b.top-h.top)/z+q.ink.pad,70,f*.7)}}}}})}};
-   new IntersectionObserver(function(l){if(l[l.length-1].isIntersecting)setTimeout(function(){wake(wakes)},50)}).observe(st);
-   setInterval(function(){if(ws.view&&!document.hidden){var e=cs[turnc++%cs.length],a=st.getBoundingClientRect(),b=e.getBoundingClientRect();ws.drop(b.left+b.width/2-a.left,b.top+b.height/2-a.top,150,.45)}},2300)}}
- /* на компьютере перед отзывами фон уже чёрный, волна там не нужна */
- $$(innerWidth<992?'.review-section,.footer':'.footer').forEach(edge)}
-if(document.readyState==='complete')start();else addEventListener('load',start);
+if(window.lightMotion||matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window))return;window.lightMotion=1;
+function start(){var io=new IntersectionObserver(function(l){var n=0;l.forEach(function(e){if(!e.isIntersecting)return;io.unobserve(e.target);var m=e.target.querySelector('.portfolio-thumbnail');if(!m)return;m.style.animationDelay=n++%3*.09+'s';m.classList.remove('lm-wait');m.classList.add('lm-in');m.addEventListener('animationend',function(){m.classList.remove('lm-in');m.style.animationDelay=''},{once:true})})},{threshold:.12});
+ document.querySelectorAll('.portfolio-item').forEach(function(c){var b=c.getBoundingClientRect(),m=c.querySelector('.portfolio-thumbnail');if(!m||b.height&&b.top<innerHeight)return;m.classList.add('lm-wait');io.observe(c)})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script></div></div><main class="vs-main"><section class="case-section"><div class="container"><div class="breadcrumbs"><a class="breadcrumb-link" href="/">Home</a><span class="breadcrumb-text">/</span><a class="breadcrumb-link" href="/portfolio/">Portfolio</a><span class="breadcrumb-text">/</span><h1 class="breadcrumb-text">Business loans Services Landing Page</h1></div><div class="case-body"><div class="case-main"><div class="case-block" id="desktop"><div class="stepper desktop-stepper"><div class="stepper-btns"><button type="button" class="vs-btn stepper-btn prev" aria-label="Previous screen"><img class="btn-arrow" src="/assets/hi3nxlkjs4-arrow-up.svg?v=16igt40" alt="" decoding="async"></button><button type="button" class="vs-btn stepper-btn next" aria-label="Next screen"><img class="btn-arrow" src="/assets/rosa8nnmzp-arrow-down.svg?v=1gpmcvh" alt="" decoding="async"></button></div></div><div class="desktop-list"><div class="desktop-item" data-fx="[{&quot;on&quot;:&quot;view&quot;,&quot;p&quot;:{&quot;o&quot;:0},&quot;d&quot;:700,&quot;ease&quot;:&quot;ease-out&quot;}]" data-fx-in><div class="safari-bar"><img class="safari-dot" src="/assets/m89gwmmfr8-safari-dots.svg?v=hw08u8" alt="" decoding="async"></div><img class="desktop-img" src="/assets/enm8njpque-business-loans-services-landing-page-d1.avif?v=igui73" srcset="/assets/enm8njpque-business-loans-services-landing-page-d1-640.avif?v=igui73 640w, /assets/enm8njpque-business-loans-services-landing-page-d1-1280.avif?v=igui73 1280w, /assets/enm8njpque-business-loans-services-landing-page-d1.avif?v=igui73 2880w" sizes="(max-width:767px) 92vw, 74vw" alt="" width="2880" height="18520" fetchpriority="high"><button type="button" class="vs-btn copy-link">Copy Link</button></div></div></div><div class="case-separator"></div><div class="case-block" id="mobile"><div class="stepper mobile-stepper"><div class="stepper-btns"><button type="button" class="vs-btn stepper-btn prev" aria-label="Previous screen"><img class="btn-arrow" src="/assets/hi3nxlkjs4-arrow-up.svg?v=16igt40" alt="" loading="lazy" decoding="async"></button><button type="button" class="vs-btn stepper-btn next" aria-label="Next screen"><img class="btn-arrow" src="/assets/rosa8nnmzp-arrow-down.svg?v=1gpmcvh" alt="" loading="lazy" decoding="async"></button></div></div><div class="mobile-list"><div class="mobile-item"><img class="mobile-img" src="/assets/jk6hvoairf-business-loans-services-landing-page-m1.avif?v=hzt09r" alt="" width="780" height="25918" loading="lazy" decoding="async"><button type="button" class="vs-btn copy-link mobile">Copy Link</button></div></div></div><div class="case-ba" id="before-after"><div class="ba"><img class="ba-after" src="/assets/enm8njpque-business-loans-services-landing-page-d1.avif?v=igui73" srcset="/assets/enm8njpque-business-loans-services-landing-page-d1-640.avif?v=igui73 640w, /assets/enm8njpque-business-loans-services-landing-page-d1-1280.avif?v=igui73 1280w, /assets/enm8njpque-business-loans-services-landing-page-d1.avif?v=igui73 2880w" sizes="(max-width:767px) 92vw, 74vw" alt="After" width="2880" height="18520" loading="lazy" decoding="async"><img class="ba-before" src="/assets/dr9bainrxk-business-loans-services-landing-page-before.avif?v=9yt0xz" srcset="/assets/dr9bainrxk-business-loans-services-landing-page-before-640.avif?v=9yt0xz 640w, /assets/dr9bainrxk-business-loans-services-landing-page-before-1280.avif?v=9yt0xz 1280w, /assets/dr9bainrxk-business-loans-services-landing-page-before.avif?v=9yt0xz 2880w" sizes="(max-width:767px) 92vw, 74vw" alt="Before" width="2880" height="18520" loading="lazy" decoding="async"></div></div></div><div class="case-nav"><div class="case-nav-list"><a class="btn" href="#desktop">Desktop</a><a class="btn" href="#mobile">Mobile</a><a class="btn" href="#before-after">Before / after</a></div></div></div></div></section></main><footer class="footer" id="footer"><div class="container"><div class="footer-wrapper"><div class="footer-block"><div class="footer-text"><h2 class="big-title wide" data-fx="[{&quot;on&quot;:&quot;scroll&quot;,&quot;end&quot;:&quot;top 50%&quot;,&quot;smooth&quot;:0.8,&quot;min&quot;:992,&quot;tl&quot;:[{&quot;to&quot;:&quot;&quot;,&quot;t&quot;:0,&quot;d&quot;:500,&quot;ease&quot;:&quot;linear&quot;,&quot;p&quot;:{&quot;o&quot;:0,&quot;y&quot;:&quot;50vh&quot;},&quot;q&quot;:{},&quot;st&quot;:5.56,&quot;by&quot;:&quot;char&quot;,&quot;from&quot;:&quot;random&quot;}]}]">Have a project in mind?</h2><p>Let’s talk about it on Upwork — that’s where I handle all communication, estimates, timelines and project details. I’ll help you shape your idea into a clean, well-designed, high-performing website.</p></div><a class="btn" href="https://www.upwork.com/freelancers/~0168d8b0dfbae34414" target="_blank" rel="noopener">Message me on Upwork</a></div></div></div></footer><div><style>
 .ba{--pos:50%;--btn-bg:linear-gradient(180deg,#2b2b2b 0%,#141414 100%);--btn-border:rgba(255,255,255,.12);--btn-shadow:0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06);--knob-size:50px;--knob-radius:14px;--pill-h:34px;--pill-font:13px;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:ew-resize}
